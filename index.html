@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Work Order Harian Tim (Format 24 Jam & Lintas Hari)</title>
+<style>
+:root{--navy:#0b2343;--blue:#1d4ed8;--sky:#eff6ff;--gold:#d97706;--green:#059669;--red:#dc2626;--bg:#f1f5f9;--white:#ffffff;--text:#1e293b;--muted:#64748b;--shadow:0 4px 15px rgba(0,0,0,0.06)}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:var(--bg);color:var(--text);line-height:1.5;padding-bottom:3rem}
+header{background:linear-gradient(135deg,#051326,var(--navy));color:var(--white);padding:1.2rem 5%;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--gold);position:sticky;top:0;z-index:100}
+header h1{font-size:1.25rem}
+header span{font-size:0.8rem;color:#93c5fd}
+.container{max-width:1120px;margin:1.5rem auto;padding:0 4%}
+.tabs{display:flex;gap:0.6rem;margin-bottom:1.5rem}
+.tab-btn{flex:1;padding:0.85rem;border:none;border-radius:12px;background:var(--white);color:var(--navy);font-weight:700;cursor:pointer;box-shadow:var(--shadow);transition:0.2s}
+.tab-btn.active{background:var(--navy);color:var(--white)}
+.card{background:var(--white);padding:1.6rem;border-radius:16px;box-shadow:var(--shadow);margin-bottom:1.5rem}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.form-group{display:flex;flex-direction:column;gap:0.35rem}
+.form-group.full{grid-column:1/-1}
+label{font-size:0.84rem;font-weight:700;color:var(--navy)}
+input,select,textarea{padding:0.7rem 0.9rem;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.92rem;outline:none;width:100%;background:var(--white)}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+.btn-submit{background:var(--blue);color:var(--white);border:none;padding:0.95rem 1.5rem;border-radius:10px;font-weight:700;font-size:1rem;cursor:pointer;width:100%;margin-top:0.8rem}
+.btn-submit:disabled{background:#94a3b8;cursor:not-allowed}
+.filter-bar{display:flex;gap:0.8rem;margin-bottom:1.2rem;flex-wrap:wrap;align-items:center}
+.filter-bar select{max-width:250px;background:var(--white)}
+.wo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.2rem}
+.wo-item{background:var(--white);padding:1.4rem;border-radius:14px;box-shadow:var(--shadow);border-left:5px solid var(--blue);display:flex;flex-direction:column;justify-content:space-between;gap:0.8rem}
+.wo-item.selesai{border-left-color:var(--green);opacity:0.93}
+.wo-item.pending{border-left-color:var(--gold)}
+.wo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem}
+.badge{padding:0.25rem 0.7rem;border-radius:50px;font-size:0.75rem;font-weight:800;text-transform:uppercase;flex-shrink:0}
+.bg-pending{background:#fef3c7;color:#b45309}
+.bg-proses{background:#dbeafe;color:#1d4ed8}
+.bg-selesai{background:#d1fae5;color:#047857}
+.wo-meta{font-size:0.82rem;color:var(--muted);margin-top:0.2rem}
+.wo-box{background:#f8fafc;padding:0.8rem;border-radius:10px;font-size:0.88rem;border:1px solid #e2e8f0}
+.wo-box p{margin-bottom:0.35rem}
+.durasi-tag{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:0.2rem 0.6rem;border-radius:6px;font-size:0.78rem;font-weight:700;margin-top:0.25rem}
+.btn-done{background:var(--green);color:var(--white);border:none;padding:0.7rem;border-radius:8px;font-weight:700;cursor:pointer;width:100%;font-size:0.9rem}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.65);display:none;align-items:center;justify-content:center;padding:1rem;z-index:200}
+.modal.open{display:flex}
+.modal-box{background:var(--white);padding:1.6rem;border-radius:16px;width:100%;max-width:450px}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>📋 Sistem Work Order Tim</h1>
+<span>Operasional Harian • SHII TEAM SITE PST MHU</span>
+</div>
+<button type="button" onclick="loadData()" style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid #93c5fd;padding:0.45rem 0.9rem;border-radius:8px;cursor:pointer;font-weight:600">🔄 Refresh</button>
+</header>
+
+<div class="container">
+<div class="tabs">
+<button type="button" class="tab-btn active" id="tab-list" onclick="switchTab('list')">📌 Daftar Job (<span id="count-wo">0</span>)</button>
+<button type="button" class="tab-btn" id="tab-add" onclick="switchTab('add')">➕ Input Job Baru</button>
+</div>
+
+<div id="view-list">
+<div class="filter-bar">
+<select id="filter-nama" onchange="renderList()"><option value="ALL">Semua Pekerja (15 Orang)</option></select>
+<select id="filter-status" onchange="renderList()">
+<option value="ALL">Semua Status</option>
+<option value="Pending">Pending</option>
+<option value="Proses">Proses</option>
+<option value="Selesai">Selesai</option>
+</select>
+</div>
+<div id="loading-msg" style="text-align:center;padding:2rem;color:var(--muted);font-weight:600">Memuat data Work Order dari Google Sheets...</div>
+<div class="wo-list" id="wo-container"></div>
+</div>
+
+<div id="view-add" style="display:none">
+<div class="card">
+<h2 style="color:var(--navy);margin-bottom:1.2rem;font-size:1.2rem">Buat Work Order Baru</h2>
+<form id="wo-form" onsubmit="submitWO(event)">
+<div class="form-grid">
+<div class="form-group"><label>Tanggal Input WO</label><input type="date" id="f-tanggal" required></div>
+<div class="form-group"><label>Nama Pekerja</label><select id="f-nama" required></select></div>
+<div class="form-group"><label>Jenis Pekerjaan</label><input type="text" id="f-jenis" placeholder="Contoh: Perbaikan AC / Jaringan" required></div>
+<div class="form-group"><label>Status Awal</label>
+<select id="f-status">
+<option value="Proses">Proses</option>
+<option value="Pending">Pending</option>
+<option value="Selesai">Selesai</option>
+</select>
+</div>
+<div class="form-group"><label>Tanggal Mulai (Start)</label><input type="date" id="f-start-tgl" required></div>
+<div class="form-group"><label>Jam Mulai (24 Jam)</label><input type="text" id="f-start-jam" placeholder="08:30" maxlength="5" oninput="formatJam24(this)" required></div>
+<div class="form-group"><label>Tanggal Selesai (Finish - Opsional)</label><input type="date" id="f-end-tgl"></div>
+<div class="form-group"><label>Jam Selesai (24 Jam - Opsional)</label><input type="text" id="f-end-jam" placeholder="16:45" maxlength="5" oninput="formatJam24(this)"></div>
+<div class="form-group full"><label>Problem / Keluhan</label><textarea id="f-problem" rows="2" placeholder="Jelaskan kendala atau kerusakan..." required></textarea></div>
+<div class="form-group full"><label>Kebutuhan yang Diperlukan (Alat / Material)</label><input type="text" id="f-kebutuhan" placeholder="Contoh: Kabel UTP 10m, Tangga, Freon"></div>
+<div class="form-group full"><label>Action / Tindakan (Isi jika sudah dikerjakan)</label><textarea id="f-action" rows="2" placeholder="Tindakan perbaikan yang dilakukan..."></textarea></div>
+</div>
+<button type="submit" class="btn-submit" id="btn-save">💾 Simpan Work Order</button>
+</form>
+</div>
+</div>
+</div>
+
+<div class="modal" id="update-modal">
+<div class="modal-box">
+<h3 style="color:var(--navy);margin-bottom:1rem">Selesaikan Work Order</h3>
+<input type="hidden" id="u-id">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.7rem;margin-bottom:0.9rem">
+<div class="form-group"><label>Tanggal Selesai</label><input type="date" id="u-end-tgl" required></div>
+<div class="form-group"><label>Jam Selesai (24 Jam)</label><input type="text" id="u-end-jam" placeholder="15:30" maxlength="5" oninput="formatJam24(this)" required></div>
+</div>
+<div class="form-group" style="margin-bottom:1.2rem"><label>Action / Tindakan yang Dilakukan</label><textarea id="u-action" rows="3" placeholder="Tuliskan hasil perbaikan..." required></textarea></div>
+<div style="display:flex;gap:0.6rem">
+<button type="button" onclick="closeModal()" style="flex:1;padding:0.75rem;border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;font-weight:700;cursor:pointer">Batal</button>
+<button type="button" id="btn-confirm-done" onclick="confirmUpdate()" style="flex:1;padding:0.75rem;border:none;background:var(--green);color:#fff;border-radius:8px;font-weight:700;cursor:pointer">✅ Tandai Selesai</button>
+</div>
+</div>
+</div>
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLE0MSELGjYuZg0LesjPTMBUW6eN2v71J-uLFQS7tL3Jrs7V-LaCsQ3cN1AHVJE4uC/exec";
+
+const TEAM_MEMBERS = [
+  "Saufi Yusra", "Ki Agus Sulaiman", "Sandi Fitriyana Pratama", "Umar Rais", "Surya Citra",
+  "Bayu Sugma Wardhana", "Ilham Nurohman", "Ilman Firmansyah", "Muchlisin Muchlisin", "Zakhi Alviandi Hasanul Farhan",
+  "-", "-", "-", "-", "-"
+];
+
+let allData = [];
+
+window.onload = function() {
+  setDefaultWaktu();
+  const fNama = document.getElementById('f-nama');
+  const filterNama = document.getElementById('filter-nama');
+  TEAM_MEMBERS.forEach(name => {
+    fNama.innerHTML += '<option value="' + name + '">' + name + '</option>';
+    filterNama.innerHTML += '<option value="' + name + '">' + name + '</option>';
+  });
+  loadData();
+};
+
+function setDefaultWaktu() {
+  const today = new Date();
+  document.getElementById('f-tanggal').valueAsDate = today;
+  document.getElementById('f-start-tgl').valueAsDate = today;
+  document.getElementById('f-start-jam').value = getJamSekarang24();
+}
+
+function formatJam24(el) {
+  let v = el.value.replace(/[^0-9]/g, '');
+  if (v.length >= 3) {
+    let jam = parseInt(v.substring(0, 2));
+    let menit = parseInt(v.substring(2, 4));
+    if (jam > 23) jam = 23;
+    if (v.length === 4 && menit > 59) menit = 59;
+    el.value = String(jam).padStart(2, '0') + ':' + (v.length === 4 ? String(menit).padStart(2, '0') : v.substring(2));
+  } else {
+    el.value = v;
+  }
+}
+
+function getJamSekarang24() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+function tampilkanWaktuLengkap(val) {
+  if (!val || val === '-') return '-';
+  const s = String(val);
+  if (s.includes('T') && s.includes('Z')) {
+    const d = new Date(s);
+    if (!isNaN(d)) {
+      const thn = d.getFullYear();
+      const bln = String(d.getMonth() + 1).padStart(2, '0');
+      const hri = String(d.getDate()).padStart(2, '0');
+      const jam = String(d.getHours()).padStart(2, '0');
+      const mnt = String(d.getMinutes()).padStart(2, '0');
+      return thn + '-' + bln + '-' + hri + ' ' + jam + ':' + mnt;
+    }
+  }
+  return s;
+}
+
+function hitungDurasi(startStr, endStr) {
+  if (!startStr || !endStr || startStr === '-' || endStr === '-') return '';
+  const d1 = new Date(startStr.replace(' ', 'T'));
+  const d2 = new Date(endStr.replace(' ', 'T'));
+  if (isNaN(d1) || isNaN(d2) || d2 < d1) return '';
+  const diffMs = d2 - d1;
+  const totalMenit = Math.floor(diffMs / 60000);
+  const hari = Math.floor(totalMenit / 1440);
+  const sisaMenitHari = totalMenit % 1440;
+  const jam = Math.floor(sisaMenitHari / 60);
+  const menit = sisaMenitHari % 60;
+  let teks = [];
+  if (hari > 0) teks.push(hari + ' hari');
+  if (jam > 0) teks.push(jam + ' jam');
+  if (menit > 0 || teks.length === 0) teks.push(menit + ' menit');
+  return '<div class="durasi-tag">⏳ Durasi: ' + teks.join(' ') + '</div>';
+}
+
+function switchTab(t) {
+  document.getElementById('view-list').style.display = t === 'list' ? 'block' : 'none';
+  document.getElementById('view-add').style.display = t === 'add' ? 'block' : 'none';
+  document.getElementById('tab-list').classList.toggle('active', t === 'list');
+  document.getElementById('tab-add').classList.toggle('active', t === 'add');
+  if (t === 'add' && !document.getElementById('f-start-jam').value) {
+    setDefaultWaktu();
+  }
+}
+
+async function loadData() {
+  const loadEl = document.getElementById('loading-msg');
+  loadEl.style.display = 'block';
+  loadEl.textContent = 'Memuat data Work Order...';
+  try {
+    const res = await fetch(SCRIPT_URL);
+    allData = await res.json();
+    loadEl.style.display = 'none';
+    renderList();
+  } catch (err) {
+    loadEl.textContent = 'Gagal memuat data. Pastikan URL Apps Script sudah ditempel dengan benar.';
+  }
+}
+function renderList() {
+  const fNama = document.getElementById('filter-nama').value;
+  const fStatus = document.getElementById('filter-status').value;
+  const container = document.getElementById('wo-container');
+  container.innerHTML = '';
+
+  const filtered = allData.filter(item => {
+    const matchNama = fNama === 'ALL' || item.Nama === fNama;
+    const matchStatus = fStatus === 'ALL' || item.Status === fStatus;
+    return matchNama && matchStatus;
+  });
+
+  document.getElementById('count-wo').textContent = filtered.length;
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<p style="text-align:center;color:var(--muted);grid-column:1/-1;padding:2rem">Belum ada data Work Order untuk filter ini.</p>';
+    return;
+  }
+
+  filtered.forEach(wo => {
+    const st = (wo.Status || 'Pending').toLowerCase();
+    const badgeCls = st === 'selesai' ? 'bg-selesai' : (st === 'proses' ? 'bg-proses' : 'bg-pending');
+    const tgl = String(wo.Tanggal).substring(0, 10);
+    const waktuStart = tampilkanWaktuLengkap(wo.Start);
+    const waktuEnd = tampilkanWaktuLengkap(wo.End);
+    const infoDurasi = hitungDurasi(waktuStart, waktuEnd);
+    const btnHtml = st !== 'selesai'
+      ? '<button type="button" class="btn-done" onclick="openModal(\'' + wo.ID_WO + '\')">✅ Update Selesai</button>'
+      : '<div style="text-align:center;font-size:0.82rem;color:var(--green);font-weight:700">✔ Selesai: ' + waktuEnd + '</div>';
+
+    container.innerHTML += `
+      <div class="wo-item ${st}">
+        <div>
+          <div class="wo-top">
+            <div>
+              <strong style="font-size:1.05rem;color:var(--navy)">${wo.Jenis_Pekerjaan}</strong>
+              <div class="wo-meta">👤 ${wo.Nama} • 📅 Input: ${tgl}</div>
+            </div>
+            <span class="badge ${badgeCls}">${wo.Status}</span>
+          </div>
+          <div class="wo-box" style="margin-top:0.8rem">
+            <p><strong>⏱️ Start:</strong> ${waktuStart}</p>
+            <p><strong>🏁 Finish:</strong> ${waktuEnd}</p>
+            ${infoDurasi}
+            <p style="margin-top:0.4rem"><strong>⚠️ Problem:</strong> ${wo.Problem}</p>
+            <p><strong>🧰 Kebutuhan:</strong> ${wo.Kebutuhan}</p>
+            <p><strong>🛠️ Action:</strong> ${wo.Action}</p>
+          </div>
+        </div>
+        ${btnHtml}
+      </div>`;
+  });
+}
+
+async function submitWO(e) {
+  e.preventDefault();
+  const pola24 = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const startTgl = document.getElementById('f-start-tgl').value;
+  const startJam = document.getElementById('f-start-jam').value.trim();
+  const endTgl = document.getElementById('f-end-tgl').value;
+  const endJam = document.getElementById('f-end-jam').value.trim();
+
+  if (!pola24.test(startJam)) {
+    alert('Format Jam Mulai harus 24 jam yang valid (contoh: 08:30).');
+    return;
+  }
+  if ((endTgl && !endJam) || (!endTgl && endJam)) {
+    alert('Jika mengisi waktu selesai, harap lengkapi Tanggal Selesai dan Jam Selesai sekaligus.');
+    return;
+  }
+  if (endJam && !pola24.test(endJam)) {
+    alert('Format Jam Selesai harus 24 jam yang valid (contoh: 16:45).');
+    return;
+  }
+
+  const startGabung = startTgl + ' ' + startJam;
+  const endGabung = (endTgl && endJam) ? (endTgl + ' ' + endJam) : '-';
+
+  const btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  btn.textContent = '⏳ Sedang menyimpan ke Google Sheets...';
+
+  const payload = {
+    mode: "create",
+    Tanggal: document.getElementById('f-tanggal').value,
+    Nama: document.getElementById('f-nama').value,
+    Jenis_Pekerjaan: document.getElementById('f-jenis').value,
+    Problem: document.getElementById('f-problem').value,
+    Start: startGabung,
+    End: endGabung,
+    Action: document.getElementById('f-action').value,
+    Status: document.getElementById('f-status').value,
+    Kebutuhan: document.getElementById('f-kebutuhan').value
+  };
+
+  try {
+    await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
+    document.getElementById('wo-form').reset();
+    setDefaultWaktu();
+    alert('Work Order berhasil disimpan!');
+    switchTab('list');
+    loadData();
+  } catch (err) {
+    alert('Gagal menyimpan data. Periksa koneksi internet Anda.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Simpan Work Order';
+  }
+}
+
+function openModal(id) {
+  document.getElementById('u-id').value = id;
+  document.getElementById('u-end-tgl').valueAsDate = new Date();
+  document.getElementById('u-end-jam').value = getJamSekarang24();
+  document.getElementById('u-action').value = '';
+  document.getElementById('update-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('update-modal').classList.remove('open');
+}
+
+async function confirmUpdate() {
+  const id = document.getElementById('u-id').value;
+  const endTgl = document.getElementById('u-end-tgl').value;
+  const endJam = document.getElementById('u-end-jam').value.trim();
+  const action = document.getElementById('u-action').value.trim();
+  const pola24 = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+  if (!endTgl || !pola24.test(endJam)) {
+    alert('Harap pilih Tanggal Selesai dan isi Jam Selesai format 24 jam (contoh: 15:30).');
+    return;
+  }
+  if (!action) {
+    alert('Harap isi Action terlebih dahulu.');
+    return;
+  }
+
+  const endGabung = endTgl + ' ' + endJam;
+  const btn = document.getElementById('btn-confirm-done');
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan...';
+
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ mode: "update", ID_WO: id, End: endGabung, Action: action })
+    });
+    closeModal();
+    loadData();
+  } catch (err) {
+    alert('Gagal memperbarui status.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✅ Tandai Selesai';
+  }
+}
+</script>
+</body>
+</html>
